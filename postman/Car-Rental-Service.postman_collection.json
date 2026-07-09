@@ -1,0 +1,106 @@
+{
+  "info": {
+    "name": "Car Rental Service",
+    "description": "Sample requests for the Car Rental Service API.\n\nBase URL: http://localhost:8080\n\nValid vehicleType values: SEDAN, SUV, VAN, PICKUP_TRUCK",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "reservationId",
+      "value": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get Rental Options",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations/options?days=5&dailyMileage=50&licenseYears=5",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reservations", "options"],
+          "query": [
+            { "key": "days", "value": "5", "description": "Rental duration in days (required, > 0)" },
+            { "key": "dailyMileage", "value": "50", "description": "Expected daily mileage for SUV pricing (>= 0)" },
+            { "key": "licenseYears", "value": "5", "description": "Years driver has held a license (>= 0)" }
+          ]
+        },
+        "description": "Returns all vehicle types with calculated total prices, sorted ascending by price."
+      },
+      "response": []
+    },
+    {
+      "name": "Reserve a Vehicle",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var json = pm.response.json();",
+              "    pm.collectionVariables.set('reservationId', json.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleType\": \"SEDAN\",\n  \"days\": 5,\n  \"dailyMileage\": 50,\n  \"licenseYears\": 5\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reservations"]
+        },
+        "description": "Creates a new reservation. Saves the returned id into the reservationId collection variable for modify/cancel requests."
+      },
+      "response": []
+    },
+    {
+      "name": "Modify a Reservation",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleType\": \"VAN\",\n  \"days\": 7,\n  \"dailyMileage\": 50,\n  \"licenseYears\": 5\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reservations", "{{reservationId}}"]
+        },
+        "description": "Updates an existing active reservation. Replace reservationId with the UUID from the reserve response."
+      },
+      "response": []
+    },
+    {
+      "name": "Cancel a Reservation",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations/{{reservationId}}/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reservations", "{{reservationId}}", "cancel"]
+        },
+        "description": "Cancels an active reservation. Replace reservationId with the UUID from the reserve response."
+      },
+      "response": []
+    }
+  ]
+}
