@@ -62,6 +62,12 @@ public class CarRentalServiceImpl implements CarRentalService {
         return pricingCalculator.getOptions(criteria);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Reservation> getReservations() {
+        return reservationRepository.findAllByOrderByCreatedAtDesc();
+    }
+
     private Reservation findActiveReservation(UUID reservationId) {
         var reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));

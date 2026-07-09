@@ -17,4 +17,6 @@ public interface CarRentalService {
     Reservation cancel(UUID reservationId);
 
     List<PricingCalculator.RentalOption> getOptions(RentalCriteria criteria);
+
+    List<Reservation> getReservations();
 }

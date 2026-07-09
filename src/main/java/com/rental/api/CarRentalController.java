@@ -27,6 +27,13 @@ public class CarRentalController {
         this.carRentalService = carRentalService;
     }
 
+    @GetMapping
+    public List<ReservationResponse> getReservations() {
+        return carRentalService.getReservations().stream()
+                .map(ReservationResponse::from)
+                .toList();
+    }
+
     @PostMapping
     public ReservationResponse reserve(@RequestBody ReserveRequest request) {
         var criteria = new RentalCriteriaRequest(

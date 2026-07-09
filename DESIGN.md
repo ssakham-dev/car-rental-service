@@ -10,6 +10,8 @@ The solution is built in Java 17 using Spring Boot and follows object-oriented d
 
 ## Architecture
 
+Note : The current scope does not include user authentication. Therefore, reservation retrieval is implemented as a general reservation listing API. In a production environment, this can be enhanced by associating reservations with authenticated users and exposing user-specific reservation history.
+
 The codebase is organized into distinct layers, each with a single responsibility:
 
 ```
@@ -112,6 +114,7 @@ The **Get Options** method delegates to `PricingCalculator.getOptions()`, which 
 
 | Method | Path | Description |
 |---|---|---|
+| `GET` | `/api/reservations` | List all reservations (newest first) |
 | `POST` | `/api/reservations` | Reserve a vehicle |
 | `PUT` | `/api/reservations/{id}` | Modify an existing reservation |
 | `POST` | `/api/reservations/{id}/cancel` | Cancel a reservation |

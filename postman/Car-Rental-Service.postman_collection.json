@@ -16,6 +16,20 @@
   ],
   "item": [
     {
+      "name": "Get All Reservations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reservations"]
+        },
+        "description": "Returns all reservations, newest first. Use the id from a row for modify/cancel requests."
+      },
+      "response": []
+    },
+    {
       "name": "Get Rental Options",
       "request": {
         "method": "GET",

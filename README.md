@@ -293,6 +293,14 @@ The test profile is activated automatically via `@ActiveProfiles("test")` and us
 
 Base URL: `http://localhost:8080`
 
+### Get All Reservations
+
+Returns all reservations, newest first. Use this to list bookings in the UI and select one to modify or cancel.
+
+```bash
+curl http://localhost:8080/api/reservations
+```
+
 ### Get Rental Options
 
 Returns all vehicle types with calculated total prices, sorted ascending.

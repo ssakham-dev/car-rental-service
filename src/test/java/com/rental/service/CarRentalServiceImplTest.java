@@ -83,4 +83,16 @@ class CarRentalServiceImplTest {
         assertEquals(4, options.size());
         assertEquals(VehicleType.SEDAN, options.get(0).vehicleType());
     }
+
+    @Test
+    void getReservationsReturnsAllReservationsNewestFirst() {
+        var first = carRentalService.reserve(VehicleType.SEDAN, new RentalCriteria(5, 0, 5));
+        var second = carRentalService.reserve(VehicleType.VAN, new RentalCriteria(3, 0, 5));
+
+        var reservations = carRentalService.getReservations();
+
+        assertEquals(2, reservations.size());
+        assertEquals(second.getId(), reservations.get(0).getId());
+        assertEquals(first.getId(), reservations.get(1).getId());
+    }
 }
