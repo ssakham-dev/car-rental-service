@@ -3,7 +3,7 @@ package com.rental.service;
 import com.rental.domain.RentalCriteria;
 import com.rental.domain.Reservation;
 import com.rental.domain.VehicleType;
-import com.rental.pricing.PricingCalculator;
+import com.rental.pricing.PricingEngine;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +16,7 @@ public interface CarRentalService {
 
     Reservation cancel(UUID reservationId);
 
-    List<PricingCalculator.RentalOption> getOptions(RentalCriteria criteria);
+    List<PricingEngine.RentalOption> getOptions(RentalCriteria criteria);
 
     List<Reservation> getReservations();
 }

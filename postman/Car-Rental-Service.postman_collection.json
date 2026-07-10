@@ -1,120 +1,598 @@
 {
   "info": {
     "name": "Car Rental Service",
-    "description": "Sample requests for the Car Rental Service API.\n\nBase URL: http://localhost:8080\n\nValid vehicleType values: SEDAN, SUV, VAN, PICKUP_TRUCK",
+    "description": "Complete API collection for Car Rental Service.\n\nBase URL: http://localhost:8080\n\nDemo users (seeded in DB):\n- Customer: demo@rental.com / demo123\n- Admin: admin@rental.com / admin123\n\nRun **Auth > Login (Demo User)** first to set the `token` variable.\nRun **Auth > Login (Admin)** for admin APIs to set `adminToken`.\n\nValid vehicleType values: SEDAN, SUV, VAN, PICKUP_TRUCK",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "reservationId",
-      "value": "00000000-0000-0000-0000-000000000000"
-    }
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "reservationId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "categoryId", "value": "10000000-0000-0000-0000-000000000001" },
+    { "key": "variantId", "value": "" },
+    { "key": "ruleId", "value": "20000000-0000-0000-0000-000000000001" }
   ],
   "item": [
     {
-      "name": "Get All Reservations",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/reservations",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reservations"]
-        },
-        "description": "Returns all reservations, newest first. Use the id from a row for modify/cancel requests."
-      },
-      "response": []
-    },
-    {
-      "name": "Get Rental Options",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/reservations/options?days=5&dailyMileage=50&licenseYears=5",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reservations", "options"],
-          "query": [
-            { "key": "days", "value": "5", "description": "Rental duration in days (required, > 0)" },
-            { "key": "dailyMileage", "value": "50", "description": "Expected daily mileage for SUV pricing (>= 0)" },
-            { "key": "licenseYears", "value": "5", "description": "Years driver has held a license (>= 0)" }
-          ]
-        },
-        "description": "Returns all vehicle types with calculated total prices, sorted ascending by price."
-      },
-      "response": []
-    },
-    {
-      "name": "Reserve a Vehicle",
-      "event": [
+      "name": "Auth",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "if (pm.response.code === 200) {",
-              "    var json = pm.response.json();",
-              "    pm.collectionVariables.set('reservationId', json.id);",
-              "}"
-            ],
-            "type": "text/javascript"
-          }
+          "name": "Login (Demo User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('token saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@rental.com\",\n  \"password\": \"demo123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login as demo customer. Saves JWT to `token` collection variable."
+          },
+          "response": []
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('adminToken', json.token);",
+                  "    console.log('adminToken saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@rental.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login as admin. Saves JWT to `adminToken` collection variable."
+          },
+          "response": []
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"password123\",\n  \"displayName\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Register a new customer account. Returns JWT in response."
+          },
+          "response": []
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"vehicleType\": \"SEDAN\",\n  \"days\": 5,\n  \"dailyMileage\": 50,\n  \"licenseYears\": 5\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/api/reservations",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reservations"]
-        },
-        "description": "Creates a new reservation. Saves the returned id into the reservationId collection variable for modify/cancel requests."
-      },
-      "response": []
+      ]
     },
     {
-      "name": "Modify a Reservation",
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"vehicleType\": \"VAN\",\n  \"days\": 7,\n  \"dailyMileage\": 50,\n  \"licenseYears\": 5\n}"
+      "name": "Reservations",
+      "item": [
+        {
+          "name": "Get All Reservations",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            },
+            "description": "Returns reservations for the logged-in user, newest first."
+          },
+          "response": []
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reservations", "{{reservationId}}"]
+        {
+          "name": "Get Rental Options",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/options?days=5&dailyMileage=100&licenseYears=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "options"],
+              "query": [
+                { "key": "days", "value": "5", "description": "Rental duration in days (required, > 0)" },
+                { "key": "dailyMileage", "value": "100", "description": "Expected daily mileage for SUV pricing (>= 0)" },
+                { "key": "licenseYears", "value": "2", "description": "Years driver has held a license (>= 0)" }
+              ]
+            },
+            "description": "Returns all vehicle types with calculated total prices, sorted ascending by price."
+          },
+          "response": []
         },
-        "description": "Updates an existing active reservation. Replace reservationId with the UUID from the reserve response."
-      },
-      "response": []
+        {
+          "name": "Reserve a Vehicle (Sedan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('reservationId', json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"SEDAN\",\n  \"days\": 5,\n  \"dailyMileage\": 0,\n  \"licenseYears\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            },
+            "description": "Creates a new reservation. Saves returned id to `reservationId` variable. Expected total: $100.00"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve a Vehicle (SUV with mileage)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"SUV\",\n  \"days\": 5,\n  \"dailyMileage\": 100,\n  \"licenseYears\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            },
+            "description": "SUV with mileage fee. Expected total: $325.00"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve a Vehicle (Pickup Truck - inexperienced driver)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"PICKUP_TRUCK\",\n  \"days\": 5,\n  \"dailyMileage\": 0,\n  \"licenseYears\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            },
+            "description": "Pickup truck with 10% surcharge (licenseYears < 3). Expected total: $165.00"
+          },
+          "response": []
+        },
+        {
+          "name": "Modify a Reservation",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"VAN\",\n  \"days\": 5,\n  \"dailyMileage\": 0,\n  \"licenseYears\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{reservationId}}"]
+            },
+            "description": "Updates an existing active reservation. Expected total after modify: $121.00"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel a Reservation",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{reservationId}}", "cancel"]
+            },
+            "description": "Cancels an active reservation owned by the logged-in user."
+          },
+          "response": []
+        }
+      ]
     },
     {
-      "name": "Cancel a Reservation",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/reservations/{{reservationId}}/cancel",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reservations", "{{reservationId}}", "cancel"]
+      "name": "Admin - Categories",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "categories"]
+            },
+            "description": "List all vehicle categories. Requires ADMIN role."
+          },
+          "response": []
         },
-        "description": "Cancels an active reservation. Replace reservationId with the UUID from the reserve response."
-      },
-      "response": []
+        {
+          "name": "Create Category",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"ELECTRIC_SUV\",\n  \"name\": \"Electric SUV\",\n  \"description\": \"Battery-powered SUV category\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "categories"]
+            },
+            "description": "Create a new vehicle category. Add pricing rules separately."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Category",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sedan (Updated)\",\n  \"description\": \"Updated sedan description\",\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "categories", "{{categoryId}}"]
+            },
+            "description": "Update category name, description, or active flag. Default categoryId is seeded SEDAN."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Variants",
+      "item": [
+        {
+          "name": "List Variants for Category",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}/variants",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "categories", "{{categoryId}}", "variants"]
+            },
+            "description": "List variants for a category."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Variant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var json = pm.response.json();",
+                  "    pm.collectionVariables.set('variantId', json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"CAMRY\",\n  \"name\": \"Toyota Camry\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}/variants",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "categories", "{{categoryId}}", "variants"]
+            },
+            "description": "Create a variant under a category."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Variant",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Toyota Camry (2024)\",\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/variants/{{variantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "variants", "{{variantId}}"]
+            },
+            "description": "Update variant name or active flag."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Pricing Rules",
+      "item": [
+        {
+          "name": "List All Pricing Rules",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "List all pricing rules."
+          },
+          "response": []
+        },
+        {
+          "name": "List Pricing Rules for Category",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules?targetType=CATEGORY&targetId={{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"],
+              "query": [
+                { "key": "targetType", "value": "CATEGORY" },
+                { "key": "targetId", "value": "{{categoryId}}" }
+              ]
+            },
+            "description": "List active pricing rules for a specific category."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pricing Rule (Flat Daily Rate)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"CATEGORY\",\n  \"targetId\": \"{{categoryId}}\",\n  \"ruleType\": \"FLAT_DAILY_RATE\",\n  \"parameters\": \"{\\\"rate\\\":25}\",\n  \"priority\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "Create a flat daily rate rule."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pricing Rule (Tiered Daily Rate)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"CATEGORY\",\n  \"targetId\": \"{{categoryId}}\",\n  \"ruleType\": \"TIERED_DAILY_RATE\",\n  \"parameters\": \"{\\\"thresholdDays\\\":10,\\\"shortRate\\\":20,\\\"longRate\\\":15}\",\n  \"priority\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "Create tiered daily rate rule (like Sedan)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pricing Rule (Mileage Surcharge)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"CATEGORY\",\n  \"targetId\": \"10000000-0000-0000-0000-000000000002\",\n  \"ruleType\": \"MILEAGE_SURCHARGE\",\n  \"parameters\": \"{\\\"ratePerMile\\\":0.50}\",\n  \"priority\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "Create mileage surcharge rule (like SUV)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pricing Rule (Percentage Fee)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"CATEGORY\",\n  \"targetId\": \"10000000-0000-0000-0000-000000000003\",\n  \"ruleType\": \"PERCENTAGE_FEE\",\n  \"parameters\": \"{\\\"percent\\\":10,\\\"label\\\":\\\"cleaning\\\"}\",\n  \"priority\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "Create percentage fee rule (like Van cleaning fee)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pricing Rule (Conditional Surcharge)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"CATEGORY\",\n  \"targetId\": \"10000000-0000-0000-0000-000000000004\",\n  \"ruleType\": \"CONDITIONAL_PERCENTAGE_FEE\",\n  \"parameters\": \"{\\\"percent\\\":10,\\\"condition\\\":\\\"LICENSE_YEARS_LT\\\",\\\"threshold\\\":3}\",\n  \"priority\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules"]
+            },
+            "description": "Create conditional surcharge (like Pickup Truck inexperienced driver fee)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Pricing Rule",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parameters\": \"{\\\"thresholdDays\\\":10,\\\"shortRate\\\":22,\\\"longRate\\\":18}\",\n  \"priority\": 1,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pricing-rules/{{ruleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pricing-rules", "{{ruleId}}"]
+            },
+            "description": "Update pricing rule parameters, priority, or active flag."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

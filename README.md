@@ -1,8 +1,10 @@
 # Car Rental Service
 
-A Java-based car rental application that allows users to reserve, modify, and cancel vehicle rentals across four categories: **SEDAN**, **SUV**, **VAN**, and **PICKUP TRUCK**. It also provides a pricing comparison endpoint that returns all vehicle options sorted by total cost.
+A Java-based car rental application that allows authenticated users to reserve, modify, and cancel vehicle rentals across four categories: **SEDAN**, **SUV**, **VAN**, and **PICKUP TRUCK**. It also provides a pricing comparison endpoint that returns all vehicle options sorted by total cost.
 
-Built with **Java 17**, **Spring Boot 4.1**, and **PostgreSQL**.
+Built with **Java 17**, **Spring Boot 4.1**, **Spring Security (JWT)**, and **PostgreSQL**.
+
+Features include JWT authentication, role-based authorization (customer and admin), user-scoped reservations, and a database-driven pricing engine with admin APIs for managing categories, variants, and pricing rules.
 
 ---
 
@@ -58,15 +60,39 @@ Then set the environment variables described in the [Configuration](#configurati
 ./mvnw spring-boot:run
 ```
 
-The application starts on **http://localhost:8080**. Flyway applies database migrations automatically on startup.
+The application starts on **http://localhost:8080**. Flyway applies database migrations automatically on startup, including seeded demo users and pricing rules.
 
-### 4. Verify it works
+### 4. Authenticate and verify
+
+Login with the seeded demo customer account to obtain a JWT:
 
 ```bash
-curl "http://localhost:8080/api/reservations/options?days=5&dailyMileage=50&licenseYears=5"
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"demo@rental.com","password":"demo123"}'
+```
+
+Use the returned `token` in subsequent requests:
+
+```bash
+curl "http://localhost:8080/api/reservations/options?days=5&dailyMileage=50&licenseYears=5" \
+  -H "Authorization: Bearer <token>"
 ```
 
 You should receive a JSON array of vehicle options sorted by price.
+
+---
+
+## Demo Accounts
+
+Seeded by Flyway migration `V3` for local development:
+
+| Role | Email | Password |
+|---|---|---|
+| Customer | `demo@rental.com` | `demo123` |
+| Admin | `admin@rental.com` | `admin123` |
+
+Customers can manage their own reservations. Admins can additionally manage vehicle categories, variants, and pricing rules.
 
 ---
 
@@ -154,6 +180,10 @@ pgAdmin runs inside Docker on the same network as PostgreSQL. Inside that networ
 
 1. Expand **Servers → Car Rental Local → Databases → car_rental → Schemas → public → Tables**
 2. You should see:
+   - `users` — customer and admin accounts
+   - `vehicle_categories` — rentable vehicle types
+   - `vehicle_variants` — optional sub-types within categories
+   - `pricing_rules` — database-driven pricing configuration
    - `reservations` — rental booking data
    - `flyway_schema_history` — applied migration history
 
@@ -194,7 +224,7 @@ export DB_USERNAME=your_username
 export DB_PASSWORD=your_password
 ```
 
-4. Start the application — Flyway will create the `reservations` table and indexes.
+4. Start the application — Flyway will create all tables and seed demo data.
 
 ### Connecting to the Database
 
@@ -217,6 +247,9 @@ SELECT * FROM reservations;
 -- Active reservations only
 SELECT * FROM reservations WHERE status = 'ACTIVE';
 
+-- Pricing rules for a category
+SELECT * FROM pricing_rules WHERE target_type = 'CATEGORY';
+
 -- Check applied migrations
 SELECT * FROM flyway_schema_history;
 ```
@@ -225,7 +258,9 @@ SELECT * FROM flyway_schema_history;
 
 ## Configuration
 
-All database settings are externalized via environment variables in `src/main/resources/application.yaml`. Defaults match the Docker Compose setup, so **no configuration is required** when using Docker Compose locally.
+All settings are externalized via environment variables in `src/main/resources/application.yaml`. Defaults match the Docker Compose setup, so **no configuration is required** when using Docker Compose locally.
+
+### Database
 
 | Environment Variable | Default | Description |
 |---|---|---|
@@ -234,6 +269,15 @@ All database settings are externalized via environment variables in `src/main/re
 | `DB_NAME` | `car_rental` | Database name |
 | `DB_USERNAME` | `postgres` | Database username |
 | `DB_PASSWORD` | `postgres` | Database password |
+
+### JWT Authentication
+
+| Environment Variable | Default | Description |
+|---|---|---|
+| `JWT_SECRET` | (dev default in yaml) | HMAC signing key — **change in production** |
+| `JWT_EXPIRATION_MS` | `86400000` (24 hours) | Token expiration in milliseconds |
+
+### Server
 
 The application listens on port **8080** by default. To change it:
 
@@ -293,26 +337,88 @@ The test profile is activated automatically via `@ActiveProfiles("test")` and us
 
 Base URL: `http://localhost:8080`
 
-### Get All Reservations
+All endpoints except `/api/auth/**` require a JWT in the `Authorization` header:
 
-Returns all reservations, newest first. Use this to list bookings in the UI and select one to modify or cancel.
-
-```bash
-curl http://localhost:8080/api/reservations
+```
+Authorization: Bearer <token>
 ```
 
-### Get Rental Options
+A complete Postman collection is available at [`postman/Car-Rental-Service.postman_collection.json`](postman/Car-Rental-Service.postman_collection.json).
 
-Returns all vehicle types with calculated total prices, sorted ascending.
+---
+
+### Authentication (Public)
+
+#### Register
+
+Creates a new customer account and returns a JWT.
 
 ```bash
-curl "http://localhost:8080/api/reservations/options?days=5&dailyMileage=50&licenseYears=5"
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "john.doe@example.com",
+    "password": "password123",
+    "displayName": "John Doe"
+  }'
 ```
 
-### Reserve a Vehicle
+**Response:**
+
+```json
+{
+  "token": "eyJ...",
+  "userId": "uuid",
+  "email": "john.doe@example.com",
+  "displayName": "John Doe",
+  "role": "CUSTOMER"
+}
+```
+
+#### Login
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "demo@rental.com",
+    "password": "demo123"
+  }'
+```
+
+---
+
+### Reservations (Authenticated — CUSTOMER or ADMIN)
+
+#### Get My Reservations
+
+Returns reservations for the logged-in user, newest first.
+
+```bash
+curl http://localhost:8080/api/reservations \
+  -H "Authorization: Bearer <token>"
+```
+
+#### Get Rental Options
+
+Returns all active vehicle categories with calculated total prices, sorted ascending.
+
+```bash
+curl "http://localhost:8080/api/reservations/options?days=5&dailyMileage=50&licenseYears=5" \
+  -H "Authorization: Bearer <token>"
+```
+
+| Query Parameter | Required | Description |
+|---|---|---|
+| `days` | Yes | Rental duration in days (> 0) |
+| `dailyMileage` | Yes | Expected daily mileage (≥ 0, used for SUV pricing) |
+| `licenseYears` | Yes | Years the driver has held a license (≥ 0) |
+
+#### Reserve a Vehicle
 
 ```bash
 curl -X POST http://localhost:8080/api/reservations \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
     "vehicleType": "SEDAN",
@@ -324,10 +430,13 @@ curl -X POST http://localhost:8080/api/reservations \
 
 Valid `vehicleType` values: `SEDAN`, `SUV`, `VAN`, `PICKUP_TRUCK`.
 
-### Modify a Reservation
+#### Modify a Reservation
+
+Only the owning user can modify an active reservation.
 
 ```bash
 curl -X PUT http://localhost:8080/api/reservations/{reservationId} \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
     "vehicleType": "VAN",
@@ -337,11 +446,162 @@ curl -X PUT http://localhost:8080/api/reservations/{reservationId} \
   }'
 ```
 
-### Cancel a Reservation
+#### Cancel a Reservation
 
 ```bash
-curl -X POST http://localhost:8080/api/reservations/{reservationId}/cancel
+curl -X POST http://localhost:8080/api/reservations/{reservationId}/cancel \
+  -H "Authorization: Bearer <token>"
 ```
+
+---
+
+### Admin — Categories (Requires ADMIN role)
+
+#### List Categories
+
+```bash
+curl http://localhost:8080/api/admin/categories \
+  -H "Authorization: Bearer <adminToken>"
+```
+
+#### Create Category
+
+```bash
+curl -X POST http://localhost:8080/api/admin/categories \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "ELECTRIC_SUV",
+    "name": "Electric SUV",
+    "description": "Battery-powered SUV category"
+  }'
+```
+
+#### Update Category
+
+```bash
+curl -X PUT http://localhost:8080/api/admin/categories/{categoryId} \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Sedan (Updated)",
+    "description": "Updated description",
+    "active": true
+  }'
+```
+
+---
+
+### Admin — Variants (Requires ADMIN role)
+
+#### List Variants for a Category
+
+```bash
+curl http://localhost:8080/api/admin/categories/{categoryId}/variants \
+  -H "Authorization: Bearer <adminToken>"
+```
+
+#### Create Variant
+
+```bash
+curl -X POST http://localhost:8080/api/admin/categories/{categoryId}/variants \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "CAMRY",
+    "name": "Toyota Camry"
+  }'
+```
+
+#### Update Variant
+
+```bash
+curl -X PUT http://localhost:8080/api/admin/variants/{variantId} \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Toyota Camry (2024)",
+    "active": true
+  }'
+```
+
+---
+
+### Admin — Pricing Rules (Requires ADMIN role)
+
+Pricing rules are stored in the database and drive the pricing engine. The `parameters` field is a JSON string whose shape depends on the `ruleType`.
+
+#### List All Pricing Rules
+
+```bash
+curl http://localhost:8080/api/admin/pricing-rules \
+  -H "Authorization: Bearer <adminToken>"
+```
+
+#### List Rules for a Category
+
+```bash
+curl "http://localhost:8080/api/admin/pricing-rules?targetType=CATEGORY&targetId={categoryId}" \
+  -H "Authorization: Bearer <adminToken>"
+```
+
+#### Create Pricing Rule
+
+Supported `ruleType` values and example parameters:
+
+| Rule Type | Parameters JSON | Description |
+|---|---|---|
+| `FLAT_DAILY_RATE` | `{"rate": 15}` | Fixed daily rate × days |
+| `TIERED_DAILY_RATE` | `{"thresholdDays": 10, "shortRate": 20, "longRate": 15}` | Rate changes at day threshold |
+| `MILEAGE_SURCHARGE` | `{"ratePerMile": 0.50}` | Per-mile fee based on daily mileage |
+| `PERCENTAGE_FEE` | `{"percent": 10, "label": "cleaning"}` | Percentage of base amount |
+| `CONDITIONAL_PERCENTAGE_FEE` | `{"percent": 10, "condition": "LICENSE_YEARS_LT", "threshold": 3}` | Percentage fee if condition met |
+
+```bash
+curl -X POST http://localhost:8080/api/admin/pricing-rules \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "targetType": "CATEGORY",
+    "targetId": "10000000-0000-0000-0000-000000000001",
+    "ruleType": "TIERED_DAILY_RATE",
+    "parameters": "{\"thresholdDays\":10,\"shortRate\":20,\"longRate\":15}",
+    "priority": 1
+  }'
+```
+
+#### Update Pricing Rule
+
+```bash
+curl -X PUT http://localhost:8080/api/admin/pricing-rules/{ruleId} \
+  -H "Authorization: Bearer <adminToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "parameters": "{\"thresholdDays\":10,\"shortRate\":22,\"longRate\":18}",
+    "priority": 1,
+    "active": true
+  }'
+```
+
+---
+
+### Error Responses
+
+All errors return a JSON body:
+
+```json
+{
+  "message": "Description of the error"
+}
+```
+
+| HTTP Status | Typical Cause |
+|---|---|
+| 400 Bad Request | Invalid input (validation failure, duplicate email) |
+| 401 Unauthorized | Missing or invalid JWT |
+| 403 Forbidden | Insufficient role (e.g., customer accessing admin endpoint) |
+| 404 Not Found | Reservation, category, or variant not found |
+| 409 Conflict | Operation on a cancelled reservation |
 
 ---
 
@@ -349,16 +609,22 @@ curl -X POST http://localhost:8080/api/reservations/{reservationId}/cancel
 
 ```
 src/main/java/com/rental/
-├── api/            REST controllers and DTOs
-├── service/        Business logic (CarRentalService)
-├── domain/         Entities and value objects
-├── pricing/        Vehicle-specific pricing strategies
-├── repository/     Spring Data JPA repositories
-└── exception/      Domain exceptions and error handling
+├── api/                REST controllers and DTOs
+│   ├── auth/           Authentication (register, login)
+│   └── admin/          Admin catalog and pricing management
+├── config/             Security, JWT, application configuration
+├── service/            Business logic (rental, auth, admin)
+├── domain/             Entities and value objects
+├── pricing/            Pricing engine, strategies, rule executors
+├── repository/         Spring Data JPA repositories
+└── exception/          Domain exceptions and error handling
 
 src/main/resources/
 ├── application.yaml
-└── db/migration/   Flyway SQL migrations
+└── db/migration/       Flyway SQL migrations (V1–V4)
+
+postman/
+└── Car-Rental-Service.postman_collection.json
 ```
 
 ---
@@ -367,8 +633,7 @@ src/main/resources/
 
 | Document | Description |
 |---|---|
-| [DESIGN.md](DESIGN.md) | Application architecture, design patterns, and design decisions |
-| [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Database schema, ER diagram, and migration strategy |
+| [DESIGN.md](DESIGN.md) | Architecture, design patterns, authentication, pricing engine, database schema, and all design decisions |
 
 ---
 
@@ -393,6 +658,18 @@ ports:
 
 Then set `DB_PORT=5433` before starting the application.
 
+### 401 Unauthorized on API calls
+
+All endpoints except `/api/auth/**` require a valid JWT. Login first and include the token:
+
+```bash
+curl -H "Authorization: Bearer <token>" http://localhost:8080/api/reservations
+```
+
+### 403 Forbidden on admin endpoints
+
+Admin endpoints require the `ADMIN` role. Login with `admin@rental.com` / `admin123` to obtain an admin token.
+
 ### Flyway migration errors on startup
 
 If you modified migration files after they were already applied, reset the local database:
@@ -403,7 +680,7 @@ docker compose up -d
 ./mvnw spring-boot:run
 ```
 
-Never modify existing Flyway migration files in a shared environment. Add new migration files instead (e.g., `V2__description.sql`).
+Never modify existing Flyway migration files in a shared environment. Add new migration files instead (e.g., `V5__description.sql`).
 
 ### Java version mismatch
 

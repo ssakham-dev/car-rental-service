@@ -1,7 +1,6 @@
 package com.rental.api.dto;
 
 import com.rental.domain.RentalCriteria;
-import com.rental.domain.VehicleType;
 
 public record RentalCriteriaRequest(
         int days,

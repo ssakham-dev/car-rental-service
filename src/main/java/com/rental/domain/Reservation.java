@@ -4,7 +4,10 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -20,9 +23,17 @@ public class Reservation {
     @Id
     private UUID id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "vehicle_type", nullable = false, length = 20)
-    private VehicleType vehicleType;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "vehicle_category_id", nullable = false)
+    private VehicleCategory vehicleCategory;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vehicle_variant_id")
+    private VehicleVariant vehicleVariant;
 
     @Column(nullable = false)
     private int days;
@@ -49,9 +60,18 @@ public class Reservation {
     protected Reservation() {
     }
 
-    public Reservation(VehicleType vehicleType, int days, int dailyMileage, int licenseYears, BigDecimal totalPrice) {
+    public Reservation(
+            User user,
+            VehicleCategory vehicleCategory,
+            VehicleVariant vehicleVariant,
+            int days,
+            int dailyMileage,
+            int licenseYears,
+            BigDecimal totalPrice) {
         this.id = UUID.randomUUID();
-        this.vehicleType = vehicleType;
+        this.user = user;
+        this.vehicleCategory = vehicleCategory;
+        this.vehicleVariant = vehicleVariant;
         this.days = days;
         this.dailyMileage = dailyMileage;
         this.licenseYears = licenseYears;
@@ -75,8 +95,16 @@ public class Reservation {
         return id;
     }
 
-    public VehicleType getVehicleType() {
-        return vehicleType;
+    public User getUser() {
+        return user;
+    }
+
+    public VehicleCategory getVehicleCategory() {
+        return vehicleCategory;
+    }
+
+    public VehicleVariant getVehicleVariant() {
+        return vehicleVariant;
     }
 
     public int getDays() {
@@ -107,8 +135,15 @@ public class Reservation {
         return updatedAt;
     }
 
-    public void update(VehicleType vehicleType, int days, int dailyMileage, int licenseYears, BigDecimal totalPrice) {
-        this.vehicleType = vehicleType;
+    public void update(
+            VehicleCategory vehicleCategory,
+            VehicleVariant vehicleVariant,
+            int days,
+            int dailyMileage,
+            int licenseYears,
+            BigDecimal totalPrice) {
+        this.vehicleCategory = vehicleCategory;
+        this.vehicleVariant = vehicleVariant;
         this.days = days;
         this.dailyMileage = dailyMileage;
         this.licenseYears = licenseYears;
@@ -121,5 +156,9 @@ public class Reservation {
 
     public boolean isActive() {
         return status == ReservationStatus.ACTIVE;
+    }
+
+    public boolean isOwnedBy(UUID userId) {
+        return user.getId().equals(userId);
     }
 }
