@@ -12,8 +12,8 @@ Features include JWT authentication, role-based authorization (customer and admi
 
 | Tool | Version | Required |
 |---|---|---|
-| Java JDK | 17+ | Yes |
-| Docker & Docker Compose | Latest | Recommended (for local PostgreSQL) |
+| Java JDK | 17+ | Yes (not needed when using Docker) |
+| Docker & Docker Compose | Latest | Recommended |
 | Maven | 3.9+ | Optional (project includes `./mvnw` wrapper) |
 
 Verify your Java installation:
@@ -34,17 +34,33 @@ git clone <repository-url>
 cd car-rental-service
 ```
 
-### 2. Start PostgreSQL
+### 2. Start the application
 
 **Option A — Docker Compose (recommended)**
 
+Builds the application image and starts PostgreSQL + the app:
+
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-This starts PostgreSQL 16 and pgAdmin (database UI). No additional configuration is needed.
+The application is available at **http://localhost:8080** once the health check passes (~60 seconds on first build). Flyway applies migrations and seeds demo data automatically.
 
-**Option B — Existing PostgreSQL installation**
+To include pgAdmin for database browsing (local dev only):
+
+```bash
+docker compose --profile tools up -d --build
+```
+
+**Option B — Local Maven + Docker PostgreSQL**
+
+Start only the database:
+
+```bash
+docker compose up -d postgres
+```
+
+**Option C — Existing PostgreSQL installation**
 
 If you already have PostgreSQL running locally, create the database:
 
@@ -54,7 +70,9 @@ CREATE DATABASE car_rental;
 
 Then set the environment variables described in the [Configuration](#configuration) section to match your instance.
 
-### 3. Run the application
+### 3. Run the application (Option B/C only)
+
+Skip this step if you used Docker Compose (Option A).
 
 ```bash
 ./mvnw spring-boot:run
@@ -83,6 +101,97 @@ You should receive a JSON array of vehicle options sorted by price.
 
 ---
 
+## Docker Deployment
+
+The same `Dockerfile` produces one image that runs in any environment. No environment-specific configuration is baked into the image — all settings are injected at runtime via environment variables.
+
+### Build the image
+
+```bash
+docker build -t car-rental-service:latest .
+```
+
+Tag with a version for QA/E2E pipelines:
+
+```bash
+docker build -t car-rental-service:1.0.0 .
+```
+
+### Run with Docker Compose (local / QA stack)
+
+Copy the environment template and adjust values per environment:
+
+```bash
+cp .env.example .env
+```
+
+| Environment | Typical usage |
+|---|---|
+| **Local** | `docker compose up -d --build` (defaults in `.env.example` work out of the box) |
+| **QA / E2E** | Set `JWT_SECRET`, `DB_PASSWORD`, and other secrets in `.env` or your CI/CD secret store, then `docker compose up -d` |
+| **App only** (external DB) | Run the container directly — see below |
+
+```bash
+# Full stack (postgres + app)
+docker compose up -d --build
+
+# With pgAdmin for local debugging
+docker compose --profile tools up -d --build
+
+# View logs
+docker compose logs -f app
+
+# Stop everything
+docker compose down
+```
+
+### Run the app container alone (external database)
+
+Use this when QA or E2E provides a managed PostgreSQL instance:
+
+```bash
+docker run -d \
+  --name car-rental-app \
+  -p 8080:8080 \
+  -e DB_HOST=your-db-host \
+  -e DB_PORT=5432 \
+  -e DB_NAME=car_rental \
+  -e DB_USERNAME=postgres \
+  -e DB_PASSWORD=your-db-password \
+  -e JWT_SECRET=your-strong-jwt-secret-at-least-256-bits \
+  car-rental-service:latest
+```
+
+### Environment variables
+
+All runtime configuration is externalized. See [`.env.example`](.env.example) for the full list.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DB_HOST` | Yes | `localhost` | PostgreSQL host |
+| `DB_PORT` | No | `5432` | PostgreSQL port |
+| `DB_NAME` | Yes | `car_rental` | Database name |
+| `DB_USERNAME` | Yes | `postgres` | Database user |
+| `DB_PASSWORD` | Yes | `postgres` | Database password |
+| `JWT_SECRET` | Yes | (dev default) | HMAC signing key — **must override in QA/E2E** |
+| `JWT_EXPIRATION_MS` | No | `86400000` | Token TTL in milliseconds |
+| `JAVA_OPTS` | No | `-Xms256m -Xmx512m` | JVM options |
+| `SERVER_PORT` | No | `8080` | Host port mapping (Compose only) |
+| `APP_VERSION` | No | `latest` | Image tag (Compose only) |
+
+### Health check
+
+The container exposes a health endpoint for orchestrators and load balancers:
+
+```bash
+curl http://localhost:8080/actuator/health
+# {"status":"UP"}
+```
+
+Docker Compose waits for PostgreSQL to be healthy before starting the app, and the app container has a built-in health check on the same endpoint.
+
+---
+
 ## Demo Accounts
 
 Seeded by Flyway migration `V3` for local development:
@@ -100,7 +209,15 @@ Customers can manage their own reservations. Admins can additionally manage vehi
 
 ### Using Docker Compose
 
-The included `docker-compose.yml` provisions PostgreSQL and pgAdmin for local development:
+The included `docker-compose.yml` provisions PostgreSQL and the application. pgAdmin is available via the `tools` profile for local development:
+
+```bash
+# App + PostgreSQL
+docker compose up -d
+
+# App + PostgreSQL + pgAdmin
+docker compose --profile tools up -d
+```
 
 | Service | Setting | Value |
 |---|---|---|
@@ -115,11 +232,17 @@ The included `docker-compose.yml` provisions PostgreSQL and pgAdmin for local de
 | | Password | `admin` |
 
 ```bash
-# Start PostgreSQL and pgAdmin
+# Start app and PostgreSQL
 docker compose up -d
+
+# Start with pgAdmin (local dev)
+docker compose --profile tools up -d
 
 # Verify the containers are running
 docker compose ps
+
+# View application logs
+docker compose logs -f app
 
 # View database logs
 docker compose logs postgres
@@ -135,12 +258,12 @@ The database schema is created automatically by **Flyway** when the Spring Boot 
 
 ### View the database in pgAdmin
 
-pgAdmin is included in `docker-compose.yml` so you can browse tables and run SQL from a web UI.
+pgAdmin is available via the `tools` profile in `docker-compose.yml` so you can browse tables and run SQL from a web UI.
 
 **Step 1 — Start the containers**
 
 ```bash
-docker compose up -d
+docker compose --profile tools up -d
 ```
 
 **Step 2 — Open pgAdmin**
@@ -623,6 +746,9 @@ src/main/resources/
 ├── application.yaml
 └── db/migration/       Flyway SQL migrations (V1–V4)
 
+Dockerfile              Multi-stage build (reusable across environments)
+docker-compose.yml      Local / QA stack (postgres + app)
+.env.example            Environment variable template
 postman/
 └── Car-Rental-Service.postman_collection.json
 ```
@@ -641,11 +767,13 @@ postman/
 
 ### Application fails to start — database connection refused
 
-PostgreSQL is not running. Start it with:
+PostgreSQL is not running or the app started before the database was ready. Start the full stack with:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
+
+Docker Compose waits for PostgreSQL to pass its health check before starting the app. On first startup, allow up to 60 seconds for Flyway migrations to complete.
 
 ### Port 5432 already in use
 
@@ -676,11 +804,25 @@ If you modified migration files after they were already applied, reset the local
 
 ```bash
 docker compose down -v
-docker compose up -d
-./mvnw spring-boot:run
+docker compose up -d --build
 ```
 
 Never modify existing Flyway migration files in a shared environment. Add new migration files instead (e.g., `V5__description.sql`).
+
+### Docker build fails or app container is unhealthy
+
+Check build and runtime logs:
+
+```bash
+docker compose logs app
+docker compose ps
+```
+
+Verify the health endpoint responds:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
 
 ### Java version mismatch
 

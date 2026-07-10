@@ -20,3 +20,12 @@ spring:
 jwt:
   secret: ${JWT_SECRET:car-rental-service-jwt-secret-key-change-in-production-256bits}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
